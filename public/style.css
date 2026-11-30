@@ -18,6 +18,18 @@
     --gray-bg: #2c2c2a; --gray: #b4b2a9;
   }
 }
+/* 背景透過モード（?transparent=1）：iCUE のウィジェットや OBS のブラウザソースのように、ページの透明な部分の
+   後ろを見せられる入れ物に載せるとき用。ページの背景を抜き、カードと、上に留まる帯（ヘッダー・サイドメニュー）を半透明にする。
+   ふつうのブラウザのウィンドウでは、後ろは透けない */
+html.transparent { --bg: transparent; --card: rgba(255,255,255,.78); --chrome: rgba(244,243,239,.7); }
+@media (prefers-color-scheme: dark) {
+  html.transparent { --card: rgba(31,31,30,.72); --chrome: rgba(22,22,21,.62); }
+}
+html.transparent .top, html.transparent .sidenav, html.transparent .detail-bar { background: var(--chrome); backdrop-filter: blur(12px); }
+/* 背景の上にじかに載る文字は読めなくなるので、見出しと詳細画面にも下地を敷く */
+html.transparent .section-title { width: fit-content; padding: 0 8px; border-radius: var(--radius); background: var(--chrome); }
+html.transparent .detail { padding: 0 20px 20px; border: .5px solid var(--border); border-radius: 12px; background: var(--card); }
+html.transparent .detail-bar { margin: 0 -20px; padding: 8px 20px; border-radius: 12px 12px 0 0; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; }
 a { color: inherit; text-decoration: none; }
