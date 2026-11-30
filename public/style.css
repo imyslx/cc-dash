@@ -50,9 +50,9 @@ html.no-header .layout { display: block; } /* サイドメニューの列を残�
 
 /* XENEON EDGE モード（?xeneon=1）：XENEON EDGE（2560×720）の iCUE のウィジェットに載せるとき用。
    背景透過・ヘッダーなし・暗い配色・コンパクト表示をまとめて入れ（index.html）、一覧を横長の画面で見やすい大きさに整える。
-   大きさは表示する枠の高さを基準にする（1rem = 高さの 1/30）。iframe を拡大しても、画面の上では同じ大きさに見える。
-   詳細画面はふだんの大きさのまま */
-html.xeneon { font-size: calc(100vh / 30); scrollbar-width: none; } /* はみ出した分はタッチでスクロールできる */
+   大きさは決め打ち（1rem = 19px。?size= で変えられる）。枠を縮めても小さくならず、入らない分はスクロールで見る。
+   iframe の拡大はそのまま効くので、iCUE 側の拡大は 100% にする。詳細画面はふだんの大きさのまま */
+html.xeneon { font-size: var(--xeneon-size, 19px); scrollbar-width: none; } /* はみ出した分はタッチでスクロールできる */
 :root.xeneon[data-theme="dark"] { --muted: #aaa9a3; --sub: #cfcec8; } /* 背景の上でも読めるよう、薄い文字を明るくする */
 html.xeneon main { max-width: none; padding: .6rem .8rem 1rem; }
 html.xeneon .section-title { margin: .6rem 0 .35rem; padding: 0 .5rem; font-size: .88rem; line-height: 1.45; }
@@ -69,13 +69,13 @@ html.xeneon .meter-v b { font-size: 2.2rem; }
 html.xeneon .meter-sub { grid-area: s; justify-self: end; font-size: 1.1rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 html.xeneon .meter .bar { grid-area: bar; margin: .35rem 0 0; }
 html.xeneon .meter .bar, html.xeneon .meter .bar > i { height: .22rem; }
-html.xeneon .grid.compact { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .5rem; }
+html.xeneon .grid.compact { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; } /* 枠の幅にかかわらず、利用枠2枚の下にカード3列 */
 html.xeneon .mini { padding: .6rem .85rem; border-radius: .5rem; }
 html.xeneon .mini-title { font-size: 1.15rem; line-height: 1.35; }
 /* 右上の「↗」：タッチで押しやすい大きさにしつつ、行の高さは増やさない */
 html.xeneon .mini-open { flex-shrink: 0; margin: -.2rem -.35rem -.2rem 0; padding: .15rem .55rem; border-color: var(--border-strong); border-radius: .35rem; font-size: 1rem; line-height: 1.3; color: var(--sub); }
 html.xeneon .mini-open:hover { color: var(--text); }
-html.xeneon .mini-foot { margin-top: 1.27rem; gap: .5rem; } /* タイトルと札の間：高さ 711px の枠で 30px */
+html.xeneon .mini-foot { margin-top: 1.27rem; gap: .5rem; } /* タイトルと札の間：既定の大きさで 24px */
 /* タイトルの前の、札に合わせたアイコン。作業中はゆっくり回す */
 html.xeneon .mini-head { gap: .5rem; }
 .st-icon { display: inline-flex; flex-shrink: 0; width: 1.25rem; height: 1.25rem; }
@@ -88,7 +88,7 @@ html.xeneon .mini-head { gap: .5rem; }
 .ico-ask { color: var(--ask); }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* カードの枠も札の色に寄せる。色は札の色を少し透かす（color-mix が使えなければ、札の色そのまま） */
-html.xeneon .mini { border-width: .085rem; } /* 高さ 711px の枠で 2px */
+html.xeneon .mini { border-width: .085rem; } /* 既定の大きさで 1.6px */
 html.xeneon .frame-waiting { border-color: var(--warn); border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
 html.xeneon .frame-working { border-color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 html.xeneon .frame-stalled { border-color: var(--danger); border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
