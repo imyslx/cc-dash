@@ -5,8 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>cc-dash</title>
   <link rel="stylesheet" href="/style.css" />
-  <!-- 背景透過モード（?transparent=1）。描く前に決めて、一瞬不透明な背景が出ないようにする -->
-  <script>if (new URLSearchParams(location.search).get("transparent") === "1") document.documentElement.classList.add("transparent");</script>
+  <!-- 載せる先に合わせた表示の切り替え（URL のパラメータ）。描く前に決めて、ちらつかないようにする
+       ?transparent=1  背景を抜く ／ ?header=0  上のヘッダーを出さない ／ ?theme=dark|light  配色を固定する -->
+  <script>
+    (() => {
+      const q = new URLSearchParams(location.search);
+      const root = document.documentElement;
+      if (q.get("transparent") === "1") root.classList.add("transparent");
+      if (q.get("header") === "0") root.classList.add("no-header");
+      if (["dark", "light"].includes(q.get("theme"))) root.dataset.theme = q.get("theme");
+    })();
+  </script>
 </head>
 <body>
   <header class="top">
