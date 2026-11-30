@@ -6,14 +6,19 @@
   <title>cc-dash</title>
   <link rel="stylesheet" href="/style.css" />
   <!-- 載せる先に合わせた表示の切り替え（URL のパラメータ）。描く前に決めて、ちらつかないようにする
-       ?transparent=1  背景を抜く ／ ?header=0  上のヘッダーを出さない ／ ?theme=dark|light  配色を固定する -->
+       ?transparent=1  背景を抜く ／ ?header=0  上のヘッダーとサイドメニューを出さない ／ ?theme=dark|light  配色を固定する
+       ?xeneon=1  XENEON EDGE 向け（背景透過・ヘッダーなし・暗い配色・コンパクト表示をまとめて入れ、大きさを整える。theme を指定すればそちらを優先）
+       （?compact=1|0 は public/app.js で読む） -->
   <script>
     (() => {
       const q = new URLSearchParams(location.search);
       const root = document.documentElement;
-      if (q.get("transparent") === "1") root.classList.add("transparent");
-      if (q.get("header") === "0") root.classList.add("no-header");
-      if (["dark", "light"].includes(q.get("theme"))) root.dataset.theme = q.get("theme");
+      const xeneon = q.get("xeneon") === "1";
+      if (xeneon) root.classList.add("xeneon");
+      if (xeneon || q.get("transparent") === "1") root.classList.add("transparent");
+      if (xeneon || q.get("header") === "0") root.classList.add("no-header");
+      const theme = ["dark", "light"].includes(q.get("theme")) ? q.get("theme") : xeneon ? "dark" : null;
+      if (theme) root.dataset.theme = theme;
     })();
   </script>
 </head>

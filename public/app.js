@@ -4,6 +4,7 @@ const sideEl = document.getElementById("side");
 const sideTitleEl = document.getElementById("side-title");
 const sideToggle = document.getElementById("side-toggle");
 const layoutEl = document.querySelector(".layout");
+const xeneon = document.documentElement.classList.contains("xeneon"); // ?xeneon=1（index.html で決める）
 const topEl = document.querySelector(".top");
 const summaryEl = document.getElementById("summary");
 const notifyBtn = document.getElementById("notify");
@@ -33,20 +34,25 @@ const ago = (ms) => {
 const short = (p) => (p ? p.replace(/^\/(Users|home)\/[^/]+/, "~").replace(/^[A-Za-z]:\\Users\\[^\\]+/, "~") : "");
 
 // VSCode で開くボタン。この端末のセッションは、サーバーに頼んでそのセッションのタブを開く（src/open.mjs）。
-// 別端末のセッションは Remote-SSH（peers.json の ssh）で作業フォルダを開く
-function vscodeButton(s) {
-  if (s.self) return `<button data-open="${esc(s.key)}" data-stop>VSCode ↗</button>`;
+// 別端末のセッションは Remote-SSH（peers.json の ssh）で作業フォルダを開く。
+// icon にすると「↗」だけの小さなボタンにする（XENEON EDGE モードのカード）
+function vscodeButton(s, { icon = false } = {}) {
+  const attrs = icon ? ` class="mini-open" title="VSCode で開く" aria-label="VSCode で開く"` : "";
+  const text = icon ? "↗" : "VSCode ↗";
+  if (s.self) return `<button${attrs} data-open="${esc(s.key)}" data-stop>${text}</button>`;
   if (!s.ssh || !s.cwd) return "";
   let path = s.cwd.replace(/\\/g, "/");
   if (!path.startsWith("/")) path = "/" + path;
   const href = `vscode://vscode-remote/ssh-remote+${encodeURIComponent(s.ssh)}${encodeURI(path)}`;
-  return `<a href="${esc(href)}" data-stop><button>VSCode ↗</button></a>`;
+  return `<a href="${esc(href)}" data-stop><button${attrs}>${text}</button></a>`;
 }
 
 async function openSession(btn) {
+  btn.dataset.label ??= btn.textContent; // 結果を出している間にもう一度押されても、元の文字に戻せるように
   const r = await fetch(`/api/sessions/${encodeURIComponent(btn.dataset.open)}/open`, { method: "POST", headers: { "x-cc-dash": "open" } }).catch(() => null);
-  btn.textContent = r?.ok ? "開きました" : "開けませんでした";
-  setTimeout(() => (btn.textContent = "VSCode ↗"), 2000);
+  const icon = btn.classList.contains("mini-open");
+  btn.textContent = r?.ok ? (icon ? "✓" : "開きました") : icon ? "×" : "開けませんでした";
+  setTimeout(() => (btn.textContent = btn.dataset.label), 2000);
 }
 const statusLabel = (s) => STATUS[s.status] + (s.reason && REASON[s.reason] ? `・${REASON[s.reason]}` : "");
 // ヘッダーの件数を押したときの絞り込み。件数と合わせるため、オフライン端末の分は外す
@@ -153,6 +159,13 @@ function renderList(list) {
   const active = others.filter((s) => !isRest(s));
   const rest = others.filter(isRest);
   const top = usagePanel(list);
+  const draw = state.compact ? mini : card;
+  const grid = state.compact ? `<div class="grid compact">` : `<div class="grid">`;
+  // XENEON EDGE モード：ピン留めしたものだけを、見出しなしで出す
+  if (xeneon) {
+    app.innerHTML = top + (pinned.length ? `${grid}${pinned.map((s) => draw(s, list, isRest(s))).join("")}</div>` : `<p class="empty">ピン留めしたセッションはありません。</p>`);
+    return;
+  }
   if (!list.sessions.length) {
     app.innerHTML = top + `<p class="empty">最近の Claude Code のセッションが見つかりません。<br>Claude Code を使うと、ここに出てきます。</p>`;
     return;
@@ -161,8 +174,6 @@ function renderList(list) {
     app.innerHTML = top + `<p class="empty">${STATUS[state.filter]}のセッションはありません。<br>上の「${STATUS[state.filter]}」をもう一度押すと解除できます。</p>`;
     return;
   }
-  const draw = state.compact ? mini : card;
-  const grid = state.compact ? `<div class="grid compact">` : `<div class="grid">`;
   app.innerHTML =
     top +
     (pinned.length ? `<p class="section-title">ピン留め（${pinned.length}）</p>${grid}${pinned.map((s) => draw(s, list, isRest(s))).join("")}</div>` : "") +
@@ -179,6 +190,13 @@ const left = (ms) => {
   const h = Math.floor(m / 60);
   return h < 24 ? `${h}時間${m % 60}分` : `${Math.floor(h / 24)}日${h % 24}時間`;
 };
+// XENEON EDGE モードでは短く「4h50m」「1d17h」と書く
+const leftShort = (ms) => {
+  const m = Math.floor(ms / 60000);
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h}h${m % 60}m` : `${Math.floor(h / 24)}d${h % 24}h`;
+};
 const resetText = (t, now) =>
   new Date(t).toDateString() === new Date(now).toDateString()
     ? hm(t)
@@ -189,19 +207,22 @@ function usagePanel(list) {
   const meter = (label, w) => {
     if (!w) return "";
     const rest = w.resetsAt ? w.resetsAt - list.now : null;
-    const sub = rest === null ? "" : rest > 0 ? `リセットまで ${left(rest)}（${resetText(w.resetsAt, list.now)}）` : "リセット済み（取り直し待ち）";
+    const at = rest > 0 ? resetText(w.resetsAt, list.now) : "";
+    const sub = rest === null ? "" : rest <= 0 ? "リセット済み（取り直し待ち）" : xeneon ? `@${leftShort(rest)} （${at}）` : `リセットまで ${left(rest)}（${at}）`;
     return `<div class="meter"><p class="meter-h">${label}</p><p class="meter-v"><b>${Math.round(w.pct)}</b>%</p>
       <div class="bar"><i style="width:${Math.max(0, Math.min(100, w.pct))}%"></i></div><p class="meter-sub">${sub}</p></div>`;
   };
-  return `<p class="section-title">利用枠（${hm(u.checkedAt)} 時点）</p><div class="usage">${meter("5時間枠", u.fiveHour)}${meter("週間枠", u.week)}</div>`;
+  // XENEON EDGE モードは見出し（何時時点か）を出さない
+  return (xeneon ? "" : `<p class="section-title">利用枠（${hm(u.checkedAt)} 時点）</p>`) + `<div class="usage">${meter("5時間枠", u.fiveHour)}${meter("週間枠", u.week)}</div>`;
 }
 
-// コンパクト表示のカード：タイトル（長いと省略）・札・最終更新から何分前か だけ
+// コンパクト表示のカード：タイトル（長いと省略）・札・最終更新から何分前か だけ。
+// XENEON EDGE モードでは、右上に VSCode で開く「↗」を出す
 function mini(s, list, dim = false) {
   const since = list.now - s.lastActivity;
   const time = !s.lastActivity ? "" : since < 60000 ? "たった今" : `${ago(since)}前`;
   return `<article class="mini${dim || s.stale ? " dim" : ""}" data-go="#/s/${encodeURIComponent(s.key)}" title="${esc(s.title)}">
-    <span class="mini-title">${esc(s.title)}</span>
+    <div class="mini-head"><span class="mini-title">${esc(s.title)}</span>${xeneon ? vscodeButton(s, { icon: true }) : ""}</div>
     <div class="mini-foot"><span class="badge st-${s.status}">${statusLabel(s)}</span><span class="mini-time">${time}</span></div>
   </article>`;
 }
@@ -377,7 +398,9 @@ app.addEventListener("click", (e) => {
 });
 
 // ---- コンパクト表示の切り替え。一覧だけに効き、このブラウザに覚えておく ----
+// URL に ?compact=1 / ?compact=0 があれば、覚えた値よりそちらを優先する。そのときはボタンで切り替えても覚えない
 const COMPACT_KEY = "cc-dash:compact";
+const compactParam = { 1: "1", 0: "0" }[new URLSearchParams(location.search).get("compact")] ?? (xeneon ? "1" : null); // XENEON EDGE モードはコンパクトが既定
 function setCompact(on) {
   state.compact = on;
   compactBtn.classList.toggle("on", on);
@@ -385,10 +408,11 @@ function setCompact(on) {
 }
 compactBtn.onclick = () => {
   setCompact(!state.compact);
-  try { localStorage.setItem(COMPACT_KEY, state.compact ? "1" : "0"); } catch {} // 保存できなくても切り替えはできる
+  if (!compactParam) try { localStorage.setItem(COMPACT_KEY, state.compact ? "1" : "0"); } catch {} // 保存できなくても切り替えはできる
   if (state.list && route().name === "list") renderList(state.list);
 };
-try { setCompact(localStorage.getItem(COMPACT_KEY) === "1"); } catch { setCompact(false); }
+if (compactParam) setCompact(compactParam === "1");
+else try { setCompact(localStorage.getItem(COMPACT_KEY) === "1"); } catch { setCompact(false); }
 
 // ---- 通知：返事待ちに変わったら、件数に関係なく1回だけ鳴らす ----
 notifyBtn.onclick = async () => {
