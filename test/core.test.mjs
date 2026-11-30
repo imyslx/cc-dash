@@ -19,6 +19,20 @@ const { Session } = await import("../src/session.mjs");
 const { mergeLists } = await import("../src/merge.mjs");
 const { computeStatus } = await import("../src/status.mjs");
 
+test("札：選択肢での質問・計画の承認・MCP の入力依頼は質問待ち、ほかのツールの確認は許可待ち", () => {
+  const T = Date.parse("2026-11-30T00:00:00.000Z");
+  const s = new Session("q1", "f.jsonl", "p");
+  s.lastActivity = T;
+  const at = (message, type = "permission_prompt") => computeStatus(s, { promptTs: T - 60_000, notif: { type, ts: T, message } }, T + 10_000);
+  const reasonOf = (...a) => at(...a).reason;
+  assert.deepEqual(at("Claude needs your permission to use AskUserQuestion"), { status: "waiting", reason: "question", since: T });
+  assert.equal(reasonOf("Claude needs your permission to use ExitPlanMode"), "question");
+  assert.equal(reasonOf("", "elicitation_dialog"), "question");
+  assert.equal(reasonOf("Claude needs your permission to use Bash"), "permission");
+  assert.equal(reasonOf("Claude needs your permission to use Artifact"), "permission");
+  assert.equal(reasonOf(undefined), "permission"); // 文面が読めなければ、これまでどおり許可待ち
+});
+
 test("札：裏で動かしたサブエージェントの報告を待っている間は、返事待ちでなく作業中", () => {
   const T = Date.parse("2026-11-25T00:00:00.000Z");
   const iso = (m) => new Date(T + m * 60_000).toISOString();

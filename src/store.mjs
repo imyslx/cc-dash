@@ -236,6 +236,7 @@ export class Store extends EventEmitter {
 function closableOf({ status, reason }, dirty, openQuestion) {
   if (status === "working" || status === "stalled") return { ok: false, why: "作業中" };
   if (status === "waiting" && reason === "permission") return { ok: false, why: "許可待ち" };
+  if (status === "waiting" && reason === "question") return { ok: false, why: "質問待ち" };
   if (status === "waiting" && openQuestion) return { ok: false, why: "確認に未回答" };
   if (dirty > 0) return { ok: false, why: `未コミット ${dirty}件` };
   return { ok: true, why: dirty === null ? "git 外" : "" };

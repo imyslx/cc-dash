@@ -1,5 +1,5 @@
 // 状態の札は「経過時間」ではなく「誰の番か」で決める（ADR-0002）。
-//   waiting  … 返事待ち（あなたの番）。reason: reply / permission / interrupted
+//   waiting  … 返事待ち（あなたの番）。reason: reply / permission（許可待ち）/ question（質問待ち）/ interrupted
 //   working  … 作業中（Claude の番で、動いている）。reason: agents（裏で動かしたサブエージェントの報告待ち）
 //   stalled  … 止まっている（Claude の番なのに一定時間動きがない）
 //   idle     … 区切り（長時間触っていない）
@@ -50,10 +50,10 @@ export function computeStatus(session, hook, now = Date.now()) {
 
   if (h.endedTs && h.endedTs >= lastAct - 1000) return { status: "closed", since: h.endedTs };
 
-  // 許可待ち：確認が出たあと会話記録が増えていなければ、あなたの番
+  // 許可待ち・質問待ち：確認が出たあと会話記録が増えていなければ、あなたの番
   const n = h.notif;
   if (n && (n.type === "permission_prompt" || n.type === "elicitation_dialog") && n.ts >= turnStart && lastAct <= n.ts + 2000) {
-    return { status: "waiting", reason: "permission", since: n.ts };
+    return { status: "waiting", reason: waitReason(n), since: n.ts };
   }
 
   if (session.interrupted) return withIdle({ status: "waiting", reason: "interrupted", since: lastAct }, now);
@@ -74,6 +74,16 @@ export function computeStatus(session, hook, now = Date.now()) {
   if (now - lastAct > config.idleMs) return { status: "idle", since: lastAct };
   if (now - lastAct > config.stallMs) return { status: "stalled", since: lastAct };
   return { status: "working", since: turnStart || lastAct };
+}
+
+// 確認の中身で、許可待ちと質問待ちを分ける。Claude Code は、選択肢での質問（AskUserQuestion）や計画の承認（ExitPlanMode）も
+// ツールの許可と同じ permission_prompt で知らせるので、通知の文面「…to use <ツール名>」のツール名で見る。
+// MCP サーバーが入力を求めるとき（elicitation_dialog）も、答えを選ぶ・書く待ちなので質問待ちとする
+const QUESTION_TOOLS = new Set(["AskUserQuestion", "ExitPlanMode"]);
+export function waitReason(notif) {
+  if (notif.type === "elicitation_dialog") return "question";
+  const tool = /to use (\S+)/.exec(notif.message || "")?.[1];
+  return QUESTION_TOOLS.has(tool) ? "question" : "permission";
 }
 
 // Claude の番が一区切りついたときの札。報告を待っているサブエージェントがいれば作業中、いなければ返事待ち。

@@ -5,6 +5,7 @@
   --accent-bg: #e6f1fb; --accent: #185fa5; --accent-fill: #378add;
   --ok-bg: #eaf3de; --ok: #3b6d11; --violet-bg: #eeedfe; --violet: #534ab7;
   --gray-bg: #f1efe8; --gray: #5f5e5a;
+  --ask-bg: #fbe6dd; --ask: #b04f2b; /* はっきりした待ち（許可待ち・質問待ち）：Claude の色（#D97757）に寄せたオレンジ */
   --radius: 8px;
   font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
 }
@@ -17,6 +18,7 @@
     --accent-bg: #042c53; --accent: #85b7eb; --accent-fill: #378add;
     --ok-bg: #173404; --ok: #97c459; --violet-bg: #26215c; --violet: #afa9ec;
     --gray-bg: #2c2c2a; --gray: #b4b2a9;
+    --ask-bg: #4a2416; --ask: #e8906f;
   }
 }
 /* ?theme=dark：端末の設定に関係なく暗い配色にする（中身は上と同じ） */
@@ -27,6 +29,7 @@
   --accent-bg: #042c53; --accent: #85b7eb; --accent-fill: #378add;
   --ok-bg: #173404; --ok: #97c459; --violet-bg: #26215c; --violet: #afa9ec;
   --gray-bg: #2c2c2a; --gray: #b4b2a9;
+  --ask-bg: #4a2416; --ask: #e8906f;
 }
 /* 背景透過モード（?transparent=1）：iCUE のウィジェットや OBS のブラウザソースのように、ページの透明な部分の
    後ろを見せられる入れ物に載せるとき用。ページの背景を抜き、カードと、上に留まる帯（ヘッダー・サイドメニュー）を半透明にする。
@@ -82,6 +85,7 @@ html.xeneon .mini-head { gap: .5rem; }
 .ico-working svg { animation: spin 1.4s linear infinite; }
 .ico-stalled { color: var(--danger); }
 .ico-idle, .ico-closed { color: var(--gray); }
+.ico-ask { color: var(--ask); }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* カードの枠も札の色に寄せる。色は札の色を少し透かす（color-mix が使えなければ、札の色そのまま） */
 html.xeneon .mini { border-width: .085rem; } /* 高さ 711px の枠で 2px */
@@ -89,6 +93,7 @@ html.xeneon .frame-waiting { border-color: var(--warn); border-color: color-mix(
 html.xeneon .frame-working { border-color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
 html.xeneon .frame-stalled { border-color: var(--danger); border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
 html.xeneon .frame-idle, html.xeneon .frame-closed { border-color: var(--gray); border-color: color-mix(in srgb, var(--gray) 35%, transparent); }
+html.xeneon .frame-ask { border-color: var(--ask); border-color: color-mix(in srgb, var(--ask) 80%, transparent); } /* はっきりした待ちは、ほかより濃く */
 @media (prefers-reduced-motion: reduce) { .ico-working svg { animation: none; } }
 html.xeneon .mini-foot .badge { padding: .05rem .55rem; border-radius: .35rem; font-size: .95rem; }
 html.xeneon .mini-time { font-size: .95rem; }
@@ -156,6 +161,7 @@ button.pin.on { color: var(--accent); background: transparent; border-color: tra
 .st-working { background: var(--accent-bg); color: var(--accent); }
 .st-stalled { background: var(--danger-bg); color: var(--danger); }
 .st-idle, .st-closed { background: var(--gray-bg); color: var(--gray); }
+.st-ask { background: var(--ask-bg); color: var(--ask); } /* 許可待ち・質問待ち（st-waiting の上に重ねる） */
 
 .now { margin-top: 10px; padding: 8px 12px; border-radius: var(--radius); background: var(--accent-bg); color: var(--accent); font-size: 12px; }
 .now .bar { height: 4px; background: var(--border); border-radius: 2px; margin-top: 6px; }

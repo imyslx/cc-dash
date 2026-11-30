@@ -17,7 +17,7 @@ const STATUS = {
   idle: "区切り",
   closed: "終了",
 };
-const REASON = { permission: "許可待ち", interrupted: "中断", agents: "サブエージェント" };
+const REASON = { permission: "許可待ち", question: "質問待ち", interrupted: "中断", agents: "サブエージェント" };
 const KIND = { question: "確認", skip: "スキップ", risk: "懸念", assumption: "仮定", discovery: "発見" };
 
 let state = { list: null, detail: null, onlyImp: false, filter: null, prevStatus: new Map(), notify: false, audio: null, compact: false };
@@ -55,6 +55,9 @@ async function openSession(btn) {
   setTimeout(() => (btn.textContent = btn.dataset.label), 2000);
 }
 const statusLabel = (s) => STATUS[s.status] + (s.reason && REASON[s.reason] ? `・${REASON[s.reason]}` : "");
+// 答えないと先に進めない、はっきりした待ち（許可待ち・質問待ち）。札・アイコン・枠をオレンジ（Claude の色）にする
+const isAsk = (s) => s.status === "waiting" && (s.reason === "permission" || s.reason === "question");
+const badgeClass = (s) => `badge st-${s.status}${isAsk(s) ? " st-ask" : ""}`;
 // ヘッダーの件数を押したときの絞り込み。件数と合わせるため、オフライン端末の分は外す
 const visible = (list) => (state.filter ? list.sessions.filter((s) => s.status === state.filter && !s.stale) : list.sessions);
 const isRest = (s) => ["idle", "closed"].includes(s.status);
@@ -121,7 +124,7 @@ function renderSide(list, currentKey) {
   const others = shown.filter((s) => !s.pinned);
   const row = (s) => {
     const cls = ["nav-item", s.key === currentKey ? "current" : "", s.stale || isRest(s) ? "dim" : ""].filter(Boolean).join(" ");
-    return `<a class="${cls}" href="#/s/${encodeURIComponent(s.key)}" title="${esc(s.title)}"><span class="nav-title">${esc(s.title)}</span><span class="badge st-${s.status}">${statusLabel(s)}</span></a>`;
+    return `<a class="${cls}" href="#/s/${encodeURIComponent(s.key)}" title="${esc(s.title)}"><span class="nav-title">${esc(s.title)}</span><span class="${badgeClass(s)}">${statusLabel(s)}</span></a>`;
   };
   sideTitleEl.textContent = `セッション（${shown.length}）`;
   // ピン留めしたものを先頭にまとめ、ほかとの間に線を引く
@@ -219,23 +222,26 @@ function usagePanel(list) {
 // 札に合わせたアイコン（XENEON EDGE モードのカードで、タイトルの前に出す）。色は札の文字の色に揃える（style.css の .ico-*）
 const svg16 = (body) => `<svg viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
 const CHECK_ICON = svg16(`<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.2 8.3l1.9 1.9 3.8-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+const ALERT_ICON = svg16(`<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6v4.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="11.3" r="1" fill="currentColor"/>`);
 const STATUS_ICON = {
-  waiting: svg16(`<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6v4.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="11.3" r="1" fill="currentColor"/>`),
+  waiting: ALERT_ICON,
+  permission: ALERT_ICON, // 許可待ち（オレンジ）
+  question: svg16(`<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.1 6.2a1.95 1.95 0 1 1 2.8 1.75c-.55.27-.9.65-.9 1.25v.25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="11.6" r="1" fill="currentColor"/>`), // 質問待ち（オレンジ）
   working: svg16(`<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`),
   stalled: svg16(`<path d="M8 1.8l6.6 11.7H1.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.3v3.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="11.6" r="1" fill="currentColor"/>`),
   idle: CHECK_ICON,
   closed: CHECK_ICON,
 };
-const statusIcon = (s) => `<span class="st-icon ico-${s.status}">${STATUS_ICON[s.status] ?? ""}</span>`;
+const statusIcon = (s) => `<span class="st-icon ico-${isAsk(s) ? "ask" : s.status}">${STATUS_ICON[isAsk(s) ? s.reason : s.status] ?? ""}</span>`;
 
 // コンパクト表示のカード：タイトル（長いと省略）・札・最終更新から何分前か だけ。
 // XENEON EDGE モードでは、タイトルの前に札のアイコン、右上に VSCode で開く「↗」を出す
 function mini(s, list, dim = false) {
   const since = list.now - s.lastActivity;
   const time = !s.lastActivity ? "" : since < 60000 ? "たった今" : `${ago(since)}前`;
-  return `<article class="mini${dim || s.stale ? " dim" : ""}${xeneon ? ` frame-${s.status}` : ""}" data-go="#/s/${encodeURIComponent(s.key)}" title="${esc(s.title)}">
+  return `<article class="mini${dim || s.stale ? " dim" : ""}${xeneon ? ` frame-${isAsk(s) ? "ask" : s.status}` : ""}" data-go="#/s/${encodeURIComponent(s.key)}" title="${esc(s.title)}">
     <div class="mini-head">${xeneon ? statusIcon(s) : ""}<span class="mini-title">${esc(s.title)}</span>${xeneon ? vscodeButton(s, { icon: true }) : ""}</div>
-    <div class="mini-foot"><span class="badge st-${s.status}">${statusLabel(s)}</span><span class="mini-time">${time}</span></div>
+    <div class="mini-foot"><span class="${badgeClass(s)}">${statusLabel(s)}</span><span class="mini-time">${time}</span></div>
   </article>`;
 }
 
@@ -256,7 +262,7 @@ function card(s, list, dim = false) {
         <p class="title">${esc(s.title)}${s.titleSuffix ? `<span class="suffix">${esc(s.titleSuffix)}</span>` : ""}</p>
         <p class="meta">${machineChip(s)}${esc(short(s.cwd) || s.project)}${s.branch ? ` ・ ${esc(s.branch)}` : ""}</p>
       </div>
-      <div class="head-end">${pinButton(s)}<span class="badge st-${s.status}">${label}</span></div>
+      <div class="head-end">${pinButton(s)}<span class="${badgeClass(s)}">${label}</span></div>
     </div>
     ${s.summary ? `<p class="line">${esc(s.summary)}</p>` : ""}
     ${s.progress ? `<p class="progress">${esc(s.progress)}</p>` : ""}
@@ -325,7 +331,7 @@ function renderDetail(d, focus, list) {
         <p class="meta">${machineChip(d)}${esc(short(d.cwd) || d.project)}${d.branch ? ` ・ ${esc(d.branch)}` : ""}</p>
         ${d.summary ? `<p class="line">${esc(d.summary)}</p>` : ""}
       </div>
-      <div class="head-end">${pinButton(d)}<span class="badge st-${d.status}">${label}</span></div>
+      <div class="head-end">${pinButton(d)}<span class="${badgeClass(d)}">${label}</span></div>
     </div>
     <div class="stats">
       <div class="stat"><p>仮定・判断</p><b style="color:var(--warn)">${c.assumption}</b></div>
