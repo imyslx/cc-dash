@@ -54,9 +54,10 @@ async function openSession(btn) {
   btn.textContent = r?.ok ? (icon ? "✓" : "開きました") : icon ? "×" : "開けませんでした";
   setTimeout(() => (btn.textContent = btn.dataset.label), 2000);
 }
-const statusLabel = (s) => STATUS[s.status] + (s.reason && REASON[s.reason] ? `・${REASON[s.reason]}` : "");
 // 答えないと先に進めない、はっきりした待ち（許可待ち・質問待ち）。札・アイコン・枠をオレンジ（Claude の色）にする
 const isAsk = (s) => s.status === "waiting" && (s.reason === "permission" || s.reason === "question");
+// 札の文字。許可待ち・質問待ちは「返事待ち・」を付けず、それだけを出す
+const statusLabel = (s) => (isAsk(s) ? REASON[s.reason] : STATUS[s.status] + (s.reason && REASON[s.reason] ? `・${REASON[s.reason]}` : ""));
 const badgeClass = (s) => `badge st-${s.status}${isAsk(s) ? " st-ask" : ""}`;
 // ヘッダーの件数を押したときの絞り込み。件数と合わせるため、オフライン端末の分は外す
 const visible = (list) => (state.filter ? list.sessions.filter((s) => s.status === state.filter && !s.stale) : list.sessions);
