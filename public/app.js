@@ -216,13 +216,25 @@ function usagePanel(list) {
   return (xeneon ? "" : `<p class="section-title">利用枠（${hm(u.checkedAt)} 時点）</p>`) + `<div class="usage">${meter("5時間枠", u.fiveHour)}${meter("週間枠", u.week)}</div>`;
 }
 
+// 札に合わせたアイコン（XENEON EDGE モードのカードで、タイトルの前に出す）。色は札の文字の色に揃える（style.css の .ico-*）
+const svg16 = (body) => `<svg viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
+const CHECK_ICON = svg16(`<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.2 8.3l1.9 1.9 3.8-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+const STATUS_ICON = {
+  waiting: svg16(`<circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6v4.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="11.3" r="1" fill="currentColor"/>`),
+  working: svg16(`<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>`),
+  stalled: svg16(`<path d="M8 1.8l6.6 11.7H1.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.3v3.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="11.6" r="1" fill="currentColor"/>`),
+  idle: CHECK_ICON,
+  closed: CHECK_ICON,
+};
+const statusIcon = (s) => `<span class="st-icon ico-${s.status}">${STATUS_ICON[s.status] ?? ""}</span>`;
+
 // コンパクト表示のカード：タイトル（長いと省略）・札・最終更新から何分前か だけ。
-// XENEON EDGE モードでは、右上に VSCode で開く「↗」を出す
+// XENEON EDGE モードでは、タイトルの前に札のアイコン、右上に VSCode で開く「↗」を出す
 function mini(s, list, dim = false) {
   const since = list.now - s.lastActivity;
   const time = !s.lastActivity ? "" : since < 60000 ? "たった今" : `${ago(since)}前`;
   return `<article class="mini${dim || s.stale ? " dim" : ""}" data-go="#/s/${encodeURIComponent(s.key)}" title="${esc(s.title)}">
-    <div class="mini-head"><span class="mini-title">${esc(s.title)}</span>${xeneon ? vscodeButton(s, { icon: true }) : ""}</div>
+    <div class="mini-head">${xeneon ? statusIcon(s) : ""}<span class="mini-title">${esc(s.title)}</span>${xeneon ? vscodeButton(s, { icon: true }) : ""}</div>
     <div class="mini-foot"><span class="badge st-${s.status}">${statusLabel(s)}</span><span class="mini-time">${time}</span></div>
   </article>`;
 }
