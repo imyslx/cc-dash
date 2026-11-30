@@ -83,6 +83,12 @@ html.xeneon .mini-head { gap: .5rem; }
 .ico-stalled { color: var(--danger); }
 .ico-idle, .ico-closed { color: var(--gray); }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* カードの枠も札の色に寄せる。色は札の色を少し透かす（color-mix が使えなければ、札の色そのまま） */
+html.xeneon .mini { border-width: .085rem; } /* 高さ 711px の枠で 2px */
+html.xeneon .frame-waiting { border-color: var(--warn); border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
+html.xeneon .frame-working { border-color: var(--accent); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+html.xeneon .frame-stalled { border-color: var(--danger); border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+html.xeneon .frame-idle, html.xeneon .frame-closed { border-color: var(--gray); border-color: color-mix(in srgb, var(--gray) 35%, transparent); }
 @media (prefers-reduced-motion: reduce) { .ico-working svg { animation: none; } }
 html.xeneon .mini-foot .badge { padding: .05rem .55rem; border-radius: .35rem; font-size: .95rem; }
 html.xeneon .mini-time { font-size: .95rem; }

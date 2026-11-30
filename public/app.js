@@ -233,7 +233,7 @@ const statusIcon = (s) => `<span class="st-icon ico-${s.status}">${STATUS_ICON[s
 function mini(s, list, dim = false) {
   const since = list.now - s.lastActivity;
   const time = !s.lastActivity ? "" : since < 60000 ? "たった今" : `${ago(since)}前`;
-  return `<article class="mini${dim || s.stale ? " dim" : ""}" data-go="#/s/${encodeURIComponent(s.key)}" title="${esc(s.title)}">
+  return `<article class="mini${dim || s.stale ? " dim" : ""}${xeneon ? ` frame-${s.status}` : ""}" data-go="#/s/${encodeURIComponent(s.key)}" title="${esc(s.title)}">
     <div class="mini-head">${xeneon ? statusIcon(s) : ""}<span class="mini-title">${esc(s.title)}</span>${xeneon ? vscodeButton(s, { icon: true }) : ""}</div>
     <div class="mini-foot"><span class="badge st-${s.status}">${statusLabel(s)}</span><span class="mini-time">${time}</span></div>
   </article>`;
