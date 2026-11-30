@@ -10,10 +10,17 @@
   <header class="top">
     <a href="#/" class="brand">Claude Code Dashboard</a>
     <div class="summary" id="summary"></div>
+    <button id="compact" class="ghost" aria-pressed="false" title="カードを、タイトル・札・最終更新から何分前か だけの小さな形にする">コンパクト</button>
     <button id="notify" class="ghost" title="返事待ちになったら音と通知でお知らせ">通知をオン</button>
   </header>
   <div class="layout">
-    <nav id="side" class="sidenav" aria-label="セッション一覧"></nav>
+    <nav class="sidenav" aria-label="セッション一覧">
+      <div class="side-head">
+        <span class="side-title" id="side-title">セッション</span>
+        <button id="side-toggle" class="side-toggle" aria-controls="side" aria-expanded="true"></button>
+      </div>
+      <div id="side" class="side-list"></div>
+    </nav>
     <main id="app"></main>
   </div>
   <script type="module" src="/app.js"></script>

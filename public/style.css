@@ -36,6 +36,17 @@ main { padding: 16px 20px 60px; max-width: 1400px; margin: 0 auto; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; align-items: start; }
 .section-title { font-size: 12px; color: var(--muted); margin: 24px 0 8px; }
+
+/* コンパクト表示：タイトル・札・何分前か だけの小さなカード */
+#notify { margin-left: -8px; } /* コンパクトと通知のボタンは、.top の gap より詰めて並べる */
+.grid.compact { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.mini { min-width: 0; background: var(--card); border: .5px solid var(--border); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+.mini:hover { border-color: var(--border-strong); }
+.mini.dim { opacity: .72; }
+.mini-title { display: block; font-weight: 600; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mini-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.mini-foot .badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; padding: 1px 8px; }
+.mini-time { flex-shrink: 0; font-size: 12px; color: var(--muted); }
 .empty { color: var(--sub); padding: 40px 0; text-align: center; }
 
 .card { background: var(--card); border: .5px solid var(--border); border-radius: 12px; padding: 14px 16px; cursor: pointer; }
@@ -122,9 +133,19 @@ button.pin.on { color: var(--accent); background: transparent; border-color: tra
 .layout > main { width: 100%; } /* margin: auto のままだと縮んで中央に寄るので、幅いっぱいに広げる */
 .sidenav {
   position: sticky; top: var(--top-h, 49px); align-self: start;
-  height: calc(100vh - var(--top-h, 49px)); overflow-y: auto;
-  padding: 12px 8px 24px; border-right: .5px solid var(--border);
+  height: calc(100vh - var(--top-h, 49px));
+  display: flex; flex-direction: column; border-right: .5px solid var(--border);
 }
+/* ヘッダーは動かさず、その下の一覧だけをスクロールさせる */
+.side-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-bottom: .5px solid var(--border); }
+.side-title { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; }
+button.side-toggle { display: inline-flex; align-items: center; padding: 4px; border-color: transparent; color: var(--muted); line-height: 0; }
+button.side-toggle:hover { color: var(--text); }
+.side-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 8px 24px; }
+/* 閉じたとき：開くボタンだけの細い帯にする */
+.layout.side-closed { grid-template-columns: 40px minmax(0, 1fr); }
+.side-closed .side-title, .side-closed .side-list { display: none; }
+.side-closed .side-head { justify-content: center; padding: 8px 0; border-bottom: 0; }
 .nav-item { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--radius); font-size: 12px; }
 .nav-item:hover { background: var(--neutral); }
 .nav-item.current { background: var(--neutral); font-weight: 600; }

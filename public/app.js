@@ -1,9 +1,13 @@
 // 画面：#/ が一覧、#/s/<id> が詳細（#/s/<id>/<uuid> でその位置に飛ぶ）
 const app = document.getElementById("app");
 const sideEl = document.getElementById("side");
+const sideTitleEl = document.getElementById("side-title");
+const sideToggle = document.getElementById("side-toggle");
+const layoutEl = document.querySelector(".layout");
 const topEl = document.querySelector(".top");
 const summaryEl = document.getElementById("summary");
 const notifyBtn = document.getElementById("notify");
+const compactBtn = document.getElementById("compact");
 
 const STATUS = {
   waiting: "返事待ち",
@@ -15,7 +19,7 @@ const STATUS = {
 const REASON = { permission: "許可待ち", interrupted: "中断", agents: "サブエージェント" };
 const KIND = { question: "確認", skip: "スキップ", risk: "懸念", assumption: "仮定", discovery: "発見" };
 
-let state = { list: null, detail: null, onlyImp: false, filter: null, prevStatus: new Map(), notify: false, audio: null };
+let state = { list: null, detail: null, onlyImp: false, filter: null, prevStatus: new Map(), notify: false, audio: null, compact: false };
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const hm = (t) => (t ? new Date(t).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) : "");
@@ -113,8 +117,9 @@ function renderSide(list, currentKey) {
     const cls = ["nav-item", s.key === currentKey ? "current" : "", s.stale || isRest(s) ? "dim" : ""].filter(Boolean).join(" ");
     return `<a class="${cls}" href="#/s/${encodeURIComponent(s.key)}" title="${esc(s.title)}"><span class="nav-title">${esc(s.title)}</span><span class="badge st-${s.status}">${statusLabel(s)}</span></a>`;
   };
+  sideTitleEl.textContent = `セッション（${shown.length}）`;
   // ピン留めしたものを先頭にまとめ、ほかとの間に線を引く
-  sideEl.innerHTML = pinned.map(row).join("") + (pinned.length && others.length ? `<hr class="nav-sep">` : "") + others.map(row).join("");
+  sideEl.innerHTML =pinned.map(row).join("") + (pinned.length && others.length ? `<hr class="nav-sep">` : "") + others.map(row).join("");
 }
 
 // サイドメニューをヘッダーのすぐ下に留めるため、ヘッダーの高さを CSS に渡す
@@ -122,6 +127,24 @@ function setTopHeight() {
   document.documentElement.style.setProperty("--top-h", `${topEl.offsetHeight}px`);
 }
 window.addEventListener("resize", setTopHeight);
+
+// サイドメニューの開閉。閉じると開くボタンだけの細い帯になる。開閉はこのブラウザに覚えておく
+const SIDE_KEY = "cc-dash:side-closed";
+const chevron = (d) => `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
+function setSide(closed) {
+  layoutEl.classList.toggle("side-closed", closed);
+  const label = closed ? "一覧を開く" : "一覧を閉じる";
+  sideToggle.innerHTML = chevron(closed ? "M6 3l5 5-5 5" : "M10 3L5 8l5 5");
+  sideToggle.title = label;
+  sideToggle.setAttribute("aria-label", label);
+  sideToggle.setAttribute("aria-expanded", String(!closed));
+}
+sideToggle.addEventListener("click", () => {
+  const closed = !layoutEl.classList.contains("side-closed");
+  setSide(closed);
+  try { localStorage.setItem(SIDE_KEY, closed ? "1" : "0"); } catch {} // 保存できなくても開閉はできる
+});
+try { setSide(localStorage.getItem(SIDE_KEY) === "1"); } catch { setSide(false); }
 
 function renderList(list) {
   const shown = visible(list);
@@ -137,12 +160,24 @@ function renderList(list) {
     app.innerHTML = `<p class="empty">${STATUS[state.filter]}のセッションはありません。<br>上の「${STATUS[state.filter]}」をもう一度押すと解除できます。</p>`;
     return;
   }
+  const draw = state.compact ? mini : card;
+  const grid = state.compact ? `<div class="grid compact">` : `<div class="grid">`;
   app.innerHTML =
-    (pinned.length ? `<p class="section-title">ピン留め（${pinned.length}）</p><div class="grid">${pinned.map((s) => card(s, list, isRest(s))).join("")}</div>` : "") +
+    (pinned.length ? `<p class="section-title">ピン留め（${pinned.length}）</p>${grid}${pinned.map((s) => draw(s, list, isRest(s))).join("")}</div>` : "") +
     (active.length
-      ? `${pinned.length ? `<p class="section-title">そのほか（${active.length}）</p>` : ""}<div class="grid">${active.map((s) => card(s, list)).join("")}</div>`
+      ? `${pinned.length ? `<p class="section-title">そのほか（${active.length}）</p>` : ""}${grid}${active.map((s) => draw(s, list)).join("")}</div>`
       : "") +
-    (rest.length ? `<p class="section-title">区切り・終了（${rest.length}）</p><div class="grid">${rest.map((s) => card(s, list, true)).join("")}</div>` : "");
+    (rest.length ? `<p class="section-title">区切り・終了（${rest.length}）</p>${grid}${rest.map((s) => draw(s, list, true)).join("")}</div>` : "");
+}
+
+// コンパクト表示のカード：タイトル（長いと省略）・札・最終更新から何分前か だけ
+function mini(s, list, dim = false) {
+  const since = list.now - s.lastActivity;
+  const time = !s.lastActivity ? "" : since < 60000 ? "たった今" : `${ago(since)}前`;
+  return `<article class="mini${dim || s.stale ? " dim" : ""}" data-go="#/s/${encodeURIComponent(s.key)}" title="${esc(s.title)}">
+    <span class="mini-title">${esc(s.title)}</span>
+    <div class="mini-foot"><span class="badge st-${s.status}">${statusLabel(s)}</span><span class="mini-time">${time}</span></div>
+  </article>`;
 }
 
 function card(s, list, dim = false) {
@@ -314,6 +349,20 @@ app.addEventListener("click", (e) => {
   const go = e.target.closest("[data-go]");
   if (go) location.hash = go.dataset.go;
 });
+
+// ---- コンパクト表示の切り替え。一覧だけに効き、このブラウザに覚えておく ----
+const COMPACT_KEY = "cc-dash:compact";
+function setCompact(on) {
+  state.compact = on;
+  compactBtn.classList.toggle("on", on);
+  compactBtn.setAttribute("aria-pressed", String(on));
+}
+compactBtn.onclick = () => {
+  setCompact(!state.compact);
+  try { localStorage.setItem(COMPACT_KEY, state.compact ? "1" : "0"); } catch {} // 保存できなくても切り替えはできる
+  if (state.list && route().name === "list") renderList(state.list);
+};
+try { setCompact(localStorage.getItem(COMPACT_KEY) === "1"); } catch { setCompact(false); }
 
 // ---- 通知：返事待ちに変わったら、件数に関係なく1回だけ鳴らす ----
 notifyBtn.onclick = async () => {
