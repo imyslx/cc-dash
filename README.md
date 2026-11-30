@@ -19,6 +19,7 @@ Claude Code を何本も並列で走らせているときに、
 ## できること
 
 **一覧（カード）**
+- 利用枠：一覧のいちばん上に、5時間枠と週間枠（全モデル）の使用率と、リセットまでの残り時間。Claude Code の `/usage` を5分おきに裏で呼んで取る（トークンは使わない）。取れないときは出さない
 - 「誰の番か」で決まる札：返事待ち（許可待ち・中断を含む）／作業中（裏で動かしたサブエージェントの報告待ちを含む）／止まっている／区切り／終了
 - 今ここ：Claude の Todo の進み具合、今の項目、直近のツール呼び出し
 - 拾った大事なこと：最新3件と件数。押すと詳細のその位置に飛ぶ
@@ -50,6 +51,7 @@ Claude Code を何本も並列で走らせているときに、
 - Node.js 22 以上（macOS / Windows）
 - Claude Code（会話記録が `~/.claude/projects/` に出ていること）
 - （任意）Haiku での分類を使う場合は、ログイン済みの `claude` コマンド
+- （任意）利用枠を出すには、サブスクリプションでログイン済みの Claude Code。`claude` が PATH に無くても、VSCode 拡張に入っている本体を探して使う
 
 ## セットアップ
 
@@ -112,6 +114,8 @@ npm run hooks:uninstall
 | `CC_DASH_RECENT_DAYS` | `3` | 一覧に出す会話記録の更新日数 |
 | `CC_DASH_LLM` | なし | `1` で Haiku 分類を有効化 |
 | `CC_DASH_LLM_MODEL` | `haiku` | 分類に使うモデル |
+| `CC_DASH_USAGE` | なし | `0` で利用枠の取得を止める |
+| `CC_DASH_CLAUDE` | 自動で探す | 利用枠を取るときに使う `claude` の場所。自動では PATH → VSCode 拡張に入っている本体 → `~/.local/bin` の順に探す |
 
 しきい値（止まっている判定の3分、区切りの6時間、待ち時間を赤くする30分など）は `src/config.mjs` にあります。
 
@@ -150,6 +154,7 @@ Claude Code ──(会話記録を書く)──▶ ~/.claude/projects/<project>/
 | `src/peers.mjs` | ハブ側：エージェントの購読と取得 |
 | `src/merge.mjs` | 自分と別端末のセッションを1つの一覧にまとめる |
 | `src/pins.mjs` | ピン留めの保存（`~/.cc-dash/pins.json`） |
+| `src/usage.mjs` | 利用枠：`claude -p "/usage"` を5分おきに呼び、5時間枠と週間枠の使用率とリセット時刻を読む |
 | `src/open.mjs` | VSCode ボタン：Claude Code 拡張の URI（`vscode://anthropic.claude-code/open?session=<ID>`）を OS に開かせる |
 | `public/` | 画面（素の HTML / CSS / JS） |
 
@@ -163,3 +168,4 @@ Claude Code ──(会話記録を書く)──▶ ~/.claude/projects/<project>/
 - VSCode ボタンでそのセッションのタブを開けるのは、この端末のセッションだけです。別の端末のセッションは、Remote-SSH（`peers.json` の `ssh`）で作業フォルダを開くだけです
 - Windows 向けの修正（`claude.cmd` の起動、パスの表示、フックのコマンド、npm スクリプト）は入れていますが、実機の Windows ではまだ動作確認していません
 - 端末間の時計のずれは補正していますが、詳細画面の時刻はそれぞれの端末の時計のままです
+- 利用枠は、`/usage` が人に向けて書く英語の文章から読み取っています。Claude Code の更新で書き方が変わると読めなくなり、利用枠の表示が消えます（一覧はそのまま動きます）。ハブは自分の端末で取った値だけを出します

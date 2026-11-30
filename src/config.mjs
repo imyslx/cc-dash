@@ -28,4 +28,7 @@ export const config = {
   llm: env.CC_DASH_LLM === "1" || process.argv.includes("--llm"),
   llmModel: env.CC_DASH_LLM_MODEL || "haiku",
   llmBackfillMs: 24 * 60 * 60 * 1000, // 起動時に Haiku に回すのは直近24時間分だけ
+  usage: env.CC_DASH_USAGE !== "0", // 利用枠（5時間枠・週間枠）を /usage で取る（src/usage.mjs）
+  usageMs: 5 * 60 * 1000,
+  usageSettingsFile: join(DATA_DIR, "usage-settings.json"), // /usage を呼ぶときにフックを止める設定
 };

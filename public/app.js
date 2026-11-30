@@ -152,22 +152,48 @@ function renderList(list) {
   const others = shown.filter((s) => !s.pinned);
   const active = others.filter((s) => !isRest(s));
   const rest = others.filter(isRest);
+  const top = usagePanel(list);
   if (!list.sessions.length) {
-    app.innerHTML = `<p class="empty">最近の Claude Code のセッションが見つかりません。<br>Claude Code を使うと、ここに出てきます。</p>`;
+    app.innerHTML = top + `<p class="empty">最近の Claude Code のセッションが見つかりません。<br>Claude Code を使うと、ここに出てきます。</p>`;
     return;
   }
   if (!shown.length) {
-    app.innerHTML = `<p class="empty">${STATUS[state.filter]}のセッションはありません。<br>上の「${STATUS[state.filter]}」をもう一度押すと解除できます。</p>`;
+    app.innerHTML = top + `<p class="empty">${STATUS[state.filter]}のセッションはありません。<br>上の「${STATUS[state.filter]}」をもう一度押すと解除できます。</p>`;
     return;
   }
   const draw = state.compact ? mini : card;
   const grid = state.compact ? `<div class="grid compact">` : `<div class="grid">`;
   app.innerHTML =
+    top +
     (pinned.length ? `<p class="section-title">ピン留め（${pinned.length}）</p>${grid}${pinned.map((s) => draw(s, list, isRest(s))).join("")}</div>` : "") +
     (active.length
       ? `${pinned.length ? `<p class="section-title">そのほか（${active.length}）</p>` : ""}${grid}${active.map((s) => draw(s, list)).join("")}</div>`
       : "") +
     (rest.length ? `<p class="section-title">区切り・終了（${rest.length}）</p>${grid}${rest.map((s) => draw(s, list, true)).join("")}</div>` : "");
+}
+
+// 利用枠：5時間枠と週間枠の使用率と、リセットまでの残り（src/usage.mjs が /usage から取る）。取れていなければ出さない
+const left = (ms) => {
+  const m = Math.floor(ms / 60000);
+  if (m < 60) return `${m}分`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h}時間${m % 60}分` : `${Math.floor(h / 24)}日${h % 24}時間`;
+};
+const resetText = (t, now) =>
+  new Date(t).toDateString() === new Date(now).toDateString()
+    ? hm(t)
+    : new Date(t).toLocaleString("ja-JP", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+function usagePanel(list) {
+  const u = list.usage;
+  if (!u || !(u.fiveHour || u.week)) return "";
+  const meter = (label, w) => {
+    if (!w) return "";
+    const rest = w.resetsAt ? w.resetsAt - list.now : null;
+    const sub = rest === null ? "" : rest > 0 ? `リセットまで ${left(rest)}（${resetText(w.resetsAt, list.now)}）` : "リセット済み（取り直し待ち）";
+    return `<div class="meter"><p class="meter-h">${label}</p><p class="meter-v"><b>${Math.round(w.pct)}</b>%</p>
+      <div class="bar"><i style="width:${Math.max(0, Math.min(100, w.pct))}%"></i></div><p class="meter-sub">${sub}</p></div>`;
+  };
+  return `<p class="section-title">利用枠（${hm(u.checkedAt)} 時点）</p><div class="usage">${meter("5時間枠", u.fiveHour)}${meter("週間枠", u.week)}</div>`;
 }
 
 // コンパクト表示のカード：タイトル（長いと省略）・札・最終更新から何分前か だけ

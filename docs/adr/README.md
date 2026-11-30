@@ -7,6 +7,7 @@
 | [0003](0003-two-stage-highlight-extraction.md) | 大事なことの抽出はルール → Haiku の2段構えにする | 採用 |
 | [0004](0004-local-zero-deps-in-memory.md) | ローカル完結・外部ライブラリなし・状態はメモリ上に持つ | 採用（一部 0005 で置き換え） |
 | [0005](0005-multi-device-pull-over-tailscale.md) | 複数端末は Tailscale 内の pull 型で集約する | 採用 |
+| [0006](0006-plan-usage-from-usage-command.md) | 利用枠は `claude -p "/usage"` を数分おきに呼んで取る | 採用 |
 
 新しい判断を足すときは、次の形で `000N-<短い名前>.md` を作る。
 

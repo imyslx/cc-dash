@@ -1,6 +1,6 @@
 // 小さな HTTP サーバー。外部ライブラリなし。
 //   GET /                   画面
-//   GET /api/sessions       一覧（ハブなら全端末分をまとめる）
+//   GET /api/sessions       一覧（ハブなら全端末分をまとめる）と、この端末で取った利用枠（src/usage.mjs）
 //   GET /api/sessions/:key  詳細（別端末のものは中継する）
 //   GET /api/stream         変更通知（Server-Sent Events）
 //   POST /api/sessions/:key/open  そのセッションを VSCode で開く（この端末のセッションだけ。src/open.mjs）
@@ -19,7 +19,7 @@ import { Pins } from "./pins.mjs";
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "..", "public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
 
-export function createApp(store, { peers = null, name = config.name, token = config.token, open = openUri, pins = new Pins(config.pinsFile) } = {}) {
+export function createApp(store, { peers = null, name = config.name, token = config.token, open = openUri, pins = new Pins(config.pinsFile), usage = null } = {}) {
   const clients = new Set();
   let version = 0;
   const notify = () => {
@@ -28,6 +28,7 @@ export function createApp(store, { peers = null, name = config.name, token = con
   };
   store.on("change", notify);
   peers?.on("change", notify);
+  usage?.on("change", notify);
   setInterval(() => {
     for (const res of clients) res.write(": ping\n\n");
   }, 25_000).unref();
@@ -44,7 +45,7 @@ export function createApp(store, { peers = null, name = config.name, token = con
 
   const list = () => {
     const l = mergeLists(store.listView(), name, peers?.peers ?? []);
-    return { ...l, sessions: l.sessions.map(withPin) };
+    return { ...l, sessions: l.sessions.map(withPin), usage: usage?.current ?? null };
   };
 
   async function detail(key) {

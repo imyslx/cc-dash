@@ -262,6 +262,25 @@ test("ピン留め：いくつでも留められ、ファイルに残り、一�
   }
 });
 
+test("利用枠：一覧に、この端末で取った利用枠を添える。取れていなければ null", async () => {
+  const { createApp } = await import("../src/server.mjs");
+  const { EventEmitter } = await import("node:events");
+  const store = new Store();
+  await store.poll();
+  const usage = Object.assign(new EventEmitter(), { current: null });
+  const srv = createApp(store, { name: "demo", pins: { at: () => null }, usage });
+  const port = await new Promise((r) => srv.listen(0, "127.0.0.1", () => r(srv.address().port)));
+  const get = async () => (await (await fetch(`http://127.0.0.1:${port}/api/sessions`)).json()).usage;
+  try {
+    assert.equal(await get(), null);
+    usage.current = { fiveHour: { pct: 63, resetsAt: 1 }, week: { pct: 21, resetsAt: 2 }, checkedAt: 3 };
+    assert.deepEqual(await get(), usage.current);
+  } finally {
+    srv.close();
+    srv.closeAllConnections?.();
+  }
+});
+
 test("Haiku の出力を JSON 配列として読む", () => {
   assert.deepEqual(parseHighlights('結果:\n[{"kind":"skip","text":"E2E未実行"},{"kind":"bogus","text":"x"}]'), [{ kind: "skip", text: "E2E未実行", by: "llm" }]);
   assert.deepEqual(parseHighlights("[]"), []);
