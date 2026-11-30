@@ -66,12 +66,11 @@ export function createApp(store, { peers = null, name = config.name, token = con
 
     if (!authorized(req, url, token)) return json(res, 401, { error: "unauthorized" });
 
-    // ブラウザで /?token=... を開いたら cookie に移してから URL から消す
+    // ブラウザで /?token=... を開いたら cookie に移してから URL から消す。ほかのパラメータ（?transparent=1 など）は残す
     if (url.searchParams.has("token") && !p.startsWith("/api/")) {
-      res.writeHead(302, {
-        "set-cookie": `${COOKIE}=${encodeURIComponent(tokenFrom(req, url))}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`,
-        location: p,
-      });
+      const cookie = `${COOKIE}=${encodeURIComponent(tokenFrom(req, url))}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000`;
+      url.searchParams.delete("token");
+      res.writeHead(302, { "set-cookie": cookie, location: p + url.search });
       return res.end();
     }
 

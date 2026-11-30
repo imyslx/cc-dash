@@ -281,6 +281,25 @@ test("利用枠：一覧に、この端末で取った利用枠を添える。�
   }
 });
 
+test("トークン：/?token=... で開くと cookie に移して URL から消すが、ほかのパラメータは残す", async () => {
+  const { createApp } = await import("../src/server.mjs");
+  const store = new Store();
+  await store.poll();
+  const srv = createApp(store, { name: "demo", token: "t0", pins: { at: () => null } });
+  const port = await new Promise((r) => srv.listen(0, "127.0.0.1", () => r(srv.address().port)));
+  const open = (q) => fetch(`http://127.0.0.1:${port}/${q}`, { redirect: "manual" });
+  try {
+    const a = await open("?token=t0&transparent=1");
+    assert.equal(a.status, 302);
+    assert.equal(a.headers.get("location"), "/?transparent=1");
+    assert.match(a.headers.get("set-cookie"), /=t0;/);
+    assert.equal((await open("?token=t0")).headers.get("location"), "/");
+  } finally {
+    srv.close();
+    srv.closeAllConnections?.();
+  }
+});
+
 test("Haiku の出力を JSON 配列として読む", () => {
   assert.deepEqual(parseHighlights('結果:\n[{"kind":"skip","text":"E2E未実行"},{"kind":"bogus","text":"x"}]'), [{ kind: "skip", text: "E2E未実行", by: "llm" }]);
   assert.deepEqual(parseHighlights("[]"), []);
