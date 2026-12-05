@@ -67,18 +67,25 @@ export function findClaude(env = process.env, home = homedir()) {
   return existsSync(local) ? local : null;
 }
 
+// claude を起動する（利用枠と Haiku 分類で共用）。npm で入れた Windows の claude.cmd はシェル経由でしか起動できない
+export function spawnClaude(bin, args, opts) {
+  const viaShell = /\.(cmd|bat)$/i.test(bin);
+  return spawn(viaShell ? `"${bin}"` : bin, viaShell ? args.map((a) => `"${a}"`) : args, { ...opts, shell: viaShell, windowsHide: true });
+}
+
+// claude -p を呼ぶときに渡す、フックを止める設定を書いておく（利用枠と Haiku 分類で共用）。
+// cc-dash のフックに加えて、ユーザーが入れているほかのフックも動かさない
+export function writeQuietSettings() {
+  mkdirSync(config.dataDir, { recursive: true });
+  writeFileSync(config.usageSettingsFile, JSON.stringify({ disableAllHooks: true }));
+}
+
 function runUsage(bin) {
   return new Promise((resolve, reject) => {
     // `/usage` は手元で答えるが、念のためツールと MCP を外す。フックも止め、cc-dash のイベント記録に跡を残さない。
     // 会話記録も残さないので、一覧にも出てこない
     const args = ["-p", "/usage", "--no-session-persistence", "--tools", "", "--strict-mcp-config", "--settings", config.usageSettingsFile, "--output-format", "json"];
-    const viaShell = /\.(cmd|bat)$/i.test(bin); // npm で入れた Windows の claude.cmd はシェル経由でしか起動できない
-    const p = spawn(viaShell ? `"${bin}"` : bin, viaShell ? args.map((a) => `"${a}"`) : args, {
-      cwd: config.dataDir,
-      stdio: ["ignore", "pipe", "pipe"],
-      shell: viaShell,
-      windowsHide: true,
-    });
+    const p = spawnClaude(bin, args, { cwd: config.dataDir, stdio: ["ignore", "pipe", "pipe"] });
     let out = "";
     let err = "";
     const timer = setTimeout(() => p.kill("SIGKILL"), 30_000);
@@ -115,8 +122,7 @@ export class Usage extends EventEmitter {
     if (!this.run) {
       const bin = findClaude();
       if (!bin) return console.warn("[usage] claude が見つからないため、利用枠は出しません（CC_DASH_CLAUDE で場所を指定できます）");
-      mkdirSync(config.dataDir, { recursive: true });
-      writeFileSync(config.usageSettingsFile, JSON.stringify({ disableAllHooks: true }));
+      writeQuietSettings();
       this.run = () => runUsage(bin);
     }
     return this.refresh();

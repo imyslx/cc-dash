@@ -93,7 +93,7 @@ XENEON EDGE の iCUE のウィジェットには `http://127.0.0.1:4319/?xeneon=
 npm run start:llm   # = node src/main.mjs --llm
 ```
 
-途中メッセージを `claude -p --model haiku` に渡して分類し直し、セッションの1行要約も作ります。結果は `~/.cc-dash/llm-cache.json` にキャッシュするので、同じ文章で二度呼びません。起動時にさかのぼって分類するのは直近24時間分だけで、詳細画面を開いたセッションは古い分も分類します。
+途中メッセージを `claude -p --model haiku` に渡して分類し直し、セッションの1行要約も作ります。結果は `~/.cc-dash/llm-cache.json` にキャッシュするので、同じ文章で二度呼びません。起動時にさかのぼって分類するのは直近24時間分だけで、詳細画面を開いたセッションは古い分も分類します。呼び出しは会話記録を残さず、フックも止めて行います。`claude` の場所は利用枠と同じ探し方です（`CC_DASH_CLAUDE`）。
 
 ### 試しに動かす
 
@@ -131,7 +131,7 @@ npm run hooks:uninstall
 | `CC_DASH_LLM` | なし | `1` で Haiku 分類を有効化 |
 | `CC_DASH_LLM_MODEL` | `haiku` | 分類に使うモデル |
 | `CC_DASH_USAGE` | なし | `0` で利用枠の取得を止める |
-| `CC_DASH_CLAUDE` | 自動で探す | 利用枠を取るときに使う `claude` の場所。自動では PATH → VSCode 拡張に入っている本体 → `~/.local/bin` の順に探す |
+| `CC_DASH_CLAUDE` | 自動で探す | 利用枠の取得と Haiku 分類で使う `claude` の場所。自動では PATH → VSCode 拡張に入っている本体 → `~/.local/bin` の順に探す |
 
 しきい値（止まっている判定の3分、区切りの6時間、待ち時間を赤くする30分など）は `src/config.mjs` にあります。
 

@@ -1,11 +1,11 @@
 // 2段目：Haiku で「大事なこと」を分類し、セッションの1行要約を作る（任意。CC_DASH_LLM=1 で有効）。
 // ローカルの claude CLI を `claude -p --model haiku` で呼ぶので、API キーの管理は不要。
 // 結果は本文のハッシュをキーにキャッシュし、同じ文章で二度呼ばない。
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { config } from "./config.mjs";
 import { KINDS } from "./highlights.mjs";
+import { findClaude, spawnClaude, writeQuietSettings } from "./usage.mjs";
 
 const sha1 = (s) => createHash("sha1").update(s).digest("hex");
 
@@ -43,6 +43,13 @@ export class LlmWorker {
       this.cache = JSON.parse(readFileSync(config.llmCacheFile, "utf8"));
     } catch {}
     mkdirSync(config.llmWorkdir, { recursive: true });
+    // claude の場所は利用枠と同じ探し方（VSCode 拡張だけで使っている端末では PATH に無い）
+    this.bin = findClaude();
+    if (this.bin) writeQuietSettings();
+    else {
+      console.warn("[llm] claude が見つからないため Haiku 分類を無効にします（CC_DASH_CLAUDE で場所を指定できます）");
+      this.disabled = true;
+    }
   }
 
   cached(key) {
@@ -77,7 +84,7 @@ export class LlmWorker {
     while (this.queue.length && !this.disabled) {
       const job = this.queue.shift();
       try {
-        const out = await runClaude(job.prompt);
+        const out = await runClaude(this.bin, job.prompt);
         const val = job.parse(out);
         if (val !== undefined) {
           this.cache[job.key] = val;
@@ -109,15 +116,15 @@ export class LlmWorker {
   }
 }
 
-function runClaude(prompt) {
+function runClaude(bin, prompt) {
   return new Promise((resolve, reject) => {
-    // cwd を専用ディレクトリにし、CC_DASH_INTERNAL で自分のフックを黙らせる。
-    // こうしないと、要約のための呼び出し自体がダッシュボードに新しいセッションとして出てしまう（ADR-0003）
-    const p = spawn("claude", ["-p", "--model", config.llmModel, "--output-format", "text"], {
+    // 会話記録を残さず（1回ごとに数百KBの会話記録ができ、一覧にも出てしまう）、フックも止める（ADR-0003）。
+    // 念のため、cwd を専用ディレクトリにし、CC_DASH_INTERNAL で cc-dash のフックを黙らせる
+    const args = ["-p", "--model", config.llmModel, "--no-session-persistence", "--settings", config.usageSettingsFile, "--output-format", "text"];
+    const p = spawnClaude(bin, args, {
       cwd: config.llmWorkdir,
       env: { ...process.env, CC_DASH_INTERNAL: "1" },
       stdio: ["pipe", "pipe", "pipe"],
-      shell: process.platform === "win32", // Windows の claude は claude.cmd（引数は固定値のみなので安全）
     });
     let out = "";
     let err = "";
